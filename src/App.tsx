@@ -47,7 +47,7 @@ export default function App() {
         <div className="flex justify-center mb-12">
           <Button
             onClick={handleRevolutClick}
-            size="large"
+            size="lg"
             className="bg-white text-blue-600 hover:bg-gray-100 px-8 py-6 rounded-full gap-3"
           >
             <span className="text-2xl">Πλερώ</span>

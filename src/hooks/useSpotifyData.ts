@@ -23,18 +23,34 @@ export interface ProcessedPeriod {
 const API_URL =
   "https://raw.githubusercontent.com/angelospk/spot_cache/refs/heads/main/data.json";
 
+// Greek short month names, indexed by 0-based month number
+const GREEK_SHORT_MONTHS = [
+  "Ιαν",
+  "Φεβ",
+  "Μαρ",
+  "Απρ",
+  "Μαϊ",
+  "Ιουν",
+  "Ιουλ",
+  "Αυγ",
+  "Σεπ",
+  "Οκτ",
+  "Νοε",
+  "Δεκ",
+];
+
 // Convert ISO date to Greek label (e.g., "Μαρ 22" or "Σεπ 25")
 function formatPeriodLabel(isoDate: string): string {
   const date = new Date(isoDate);
   const month = date.getMonth();
   const year = date.getFullYear() % 100; // Get last 2 digits
 
-  // Check if it's March (2) or September (8)
-  // The ISO dates are actually the last day of Feb or Aug
-  // So we need to add 1 to get the start of the period
+  // The ISO dates are the last day of the previous month (e.g. last day of
+  // Feb or Aug), so add 1 to get the month the period actually starts in.
   const actualMonth = (month + 1) % 12;
 
-  const monthLabel = actualMonth === 2 || actualMonth === 3 ? "Μαρ" : "Σεπ";
+  // Fallback to the numeric month if the lookup ever fails
+  const monthLabel = GREEK_SHORT_MONTHS[actualMonth] ?? String(actualMonth + 1);
 
   return `${monthLabel} ${year.toString().padStart(2, "0")}`;
 }
@@ -44,7 +60,7 @@ function getPriceForPeriod(label: string): number {
   const [season, yearStr] = label.split(" ");
   const year = parseInt("20" + yearStr);
 
-  // Before Sep 2023: 10€
+  // Before Sep 2023: 12€
   // Sep 2023 to Aug 2025: 13€
   // Sep 2025 onwards: 15€
 

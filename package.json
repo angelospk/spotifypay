@@ -1,5 +1,5 @@
 {
-  "name": "Update Payment Graph Features",
+  "name": "spotifypay",
   "version": "0.1.0",
   "private": true,
   "dependencies": {

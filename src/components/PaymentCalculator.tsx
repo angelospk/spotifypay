@@ -86,7 +86,7 @@ export function PaymentCalculator() {
     setIsSaving(true);
 
     try {
-      const response = await fetch(GOOGLE_SCRIPT_URL, {
+      await fetch(GOOGLE_SCRIPT_URL, {
         method: "POST",
         mode: "no-cors", // Google Apps Script requires no-cors
         headers: {
@@ -98,9 +98,9 @@ export function PaymentCalculator() {
         }),
       });
 
-      // With no-cors, we can't read the response, so we assume success
-      toast.success(`Η ειδοποίηση αποθηκεύτηκε το ${email}`);
-      console.log(`Saved reminder for ${selectedPerson} at ${email}`);
+      // no-cors returns an opaque response: we can't verify server-side
+      // success, only that the request was sent without a network error.
+      toast.success("Το αίτημα στάλθηκε");
 
       // Clear the form
       setWantsReminders(false);

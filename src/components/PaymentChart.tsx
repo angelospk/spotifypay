@@ -136,7 +136,7 @@ export function PaymentChart() {
               data={chartData}
               margin={{
                 top: 60,
-                right: 30,
+                right: 55,
                 left: 80,
                 bottom: 80,
               }}
@@ -158,6 +158,9 @@ export function PaymentChart() {
                 type="number"
                 domain={[0, processedPeriods.length]}
                 ticks={yAxisTicks}
+                // interval={0} keeps every semester label: recharts cannot
+                // measure a custom tick, so by default it drops every other one
+                interval={0}
                 tick={(props) => (
                   <CustomYAxisTick {...props} periods={processedPeriods} />
                 )}
@@ -204,7 +207,12 @@ export function PaymentChart() {
               )}
 
               {/* The bar showing payment status */}
-              <Bar dataKey="value" fill="#ef4444" radius={[8, 8, 0, 0]} />
+              <Bar
+                dataKey="value"
+                fill="#ef4444"
+                radius={[8, 8, 0, 0]}
+                isAnimationActive={false}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>

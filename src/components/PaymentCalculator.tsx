@@ -17,6 +17,65 @@ import { useSpotifyData } from "../hooks/useSpotifyData";
 const GOOGLE_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbwa2uXAmCGLYap4cJIHksDfun3xXdSRQp7F7oCSJt61IniPlIGQ4pekIVIU-0wgysp8Xw/exec";
 
+interface EmailStatus {
+  ok: boolean;
+  hasEmail?: boolean;
+  maskedEmail?: string | null;
+  error?: string;
+}
+
+// Πρέπει να παράγει ΑΚΡΙΒΩΣ το ίδιο string με το maskEmail() του Apps Script,
+// αλλιώς το read-back δεν επιβεβαιώνεται ποτέ.
+function maskEmail(value: string) {
+  const trimmed = value.trim();
+  const at = trimmed.indexOf("@");
+
+  if (at < 1) return "***";
+  return `${trimmed[0]}****${trimmed.slice(at)}`;
+}
+
+// Το Apps Script δεν στέλνει CORS headers, οπότε η απάντηση ενός POST είναι
+// πάντα opaque και δεν μπορούμε να ξέρουμε αν πέτυχε. Το JSONP παρακάμπτει το
+// CORS επειδή είναι <script> tag. Το χρησιμοποιούμε ΜΟΝΟ για το read-back —
+// το email φεύγει στο POST body, ποτέ σε query string.
+function fetchEmailStatus(name: string, timeoutMs = 15000) {
+  return new Promise<EmailStatus>((resolve, reject) => {
+    const callbackName = `spotifyPayCb${Math.random().toString(36).slice(2)}`;
+    const script = document.createElement("script");
+    const globals = window as unknown as Record<string, unknown>;
+
+    const timer = window.setTimeout(() => {
+      cleanup();
+      reject(new Error("timeout"));
+    }, timeoutMs);
+
+    function cleanup() {
+      window.clearTimeout(timer);
+      delete globals[callbackName];
+      script.remove();
+    }
+
+    globals[callbackName] = (payload: EmailStatus) => {
+      cleanup();
+      resolve(payload);
+    };
+
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("network"));
+    };
+
+    const params = new URLSearchParams({
+      action: "emailStatus",
+      name,
+      callback: callbackName,
+    });
+
+    script.src = `${GOOGLE_SCRIPT_URL}?${params}`;
+    document.body.appendChild(script);
+  });
+}
+
 export function PaymentCalculator() {
   const {
     data,
@@ -98,9 +157,20 @@ export function PaymentCalculator() {
         }),
       });
 
-      // no-cors returns an opaque response: we can't verify server-side
-      // success, only that the request was sent without a network error.
-      toast.success("Το αίτημα στάλθηκε");
+      // The POST response is opaque, so read the value back to find out whether
+      // it actually landed instead of claiming success blindly.
+      const status = await fetchEmailStatus(selectedPerson);
+
+      // Σύγκριση με το mask του email που μόλις πληκτρολογήθηκε: σκέτο
+      // hasEmail θα έλεγε "πέτυχε" και σε αποτυχία, αν υπήρχε ήδη παλιό email.
+      if (!status.ok || status.maskedEmail !== maskEmail(email)) {
+        toast.error(
+          status.error ?? "Δεν καταχωρήθηκε το email. Δοκιμάστε ξανά."
+        );
+        return;
+      }
+
+      toast.success(`Καταχωρήθηκε: ${status.maskedEmail}`);
 
       // Clear the form
       setWantsReminders(false);
@@ -217,7 +287,7 @@ export function PaymentCalculator() {
               <p className="text-5xl mb-2">{owedAmount}€</p>
               <p className="text-sm text-purple-100">
                 {owedAmount === 0
-                  ? "🎉 Είστε ενημερωμένοι!"
+                  ? "🎉 Μπράβο, έχεις ξοφλήσει!"
                   : includeCurrentSemester
                   ? "έως και το τρέχον εξάμηνο"
                   : "έως το τρέχον εξάμηνο"}

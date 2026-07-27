@@ -5,10 +5,18 @@ import { Button } from "./components/ui/button";
 import { ImageWithFallback } from "./components/ImageWithFallback";
 
 const jokes = [
-  "The time has come, my friend, for me to pay the piper - or in this case, the Spotify Family plan! 🎵💰",
-  "Μπορεί να μοιραζόμαστε τη μουσική, αλλά ας μοιραστούμε και τον λογαριασμό! 🎶",
-  "Spotify: Bringing people together through music... and payment reminders! 😄",
-  "Remember: Good friends share playlists. Great friends share the bill! 💸",
+  "Το Spotify δεν ξέρει ποιος πληρώνει. Εγώ ξέρω. 👀",
+  "Οι playlists είναι κοινές. Η κάρτα, δυστυχώς, δική μου. 💳",
+  "Το Wrapped σου βγήκε. Το ποσό σου επίσης.",
+  "Δεν είναι χρέος, είναι συνδρομή στη φιλία — με εξαμηνιαία δόση.",
+  "Καλά νέα: δεν σε κόβω. Κακά νέα: κρατάω σημειώσεις. 📒",
+  "Άκουσες 43.000 λεπτά φέτος. Πάμε τώρα και στα νούμερα που πονάνε;",
+  "Family plan: 6 άτομα, 1 κάρτα, 0 ενοχές.",
+  "Ο δίσκος γυρίζει. Το χρέος επίσης. 💿",
+  "Κάθε skip που κάνεις είναι δωρεάν. Το υπόλοιπο όχι.",
+  "Δωρεάν μουσική υπάρχει μόνο στο ραδιόφωνο, φίλε μου. 📻",
+  "Το κουμπί «Πλερώ» είναι μεγάλο και άσπρο. Δεν χάνεται.",
+  "Shuffle στα χρέη δεν γίνεται, τα πληρώνουμε με τη σειρά.",
 ];
 
 export default function App() {

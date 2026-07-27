@@ -39,38 +39,45 @@ const GREEK_SHORT_MONTHS = [
   "Δεκ",
 ];
 
-// Convert ISO date to Greek label (e.g., "Μαρ 22" or "Σεπ 25")
-function formatPeriodLabel(isoDate: string): string {
-  const date = new Date(isoDate);
-  const month = date.getMonth();
-  const year = date.getFullYear() % 100; // Get last 2 digits
+// The periods come from a Google Sheet that stores midnight Athens time, so
+// 1 Sep 2023 is serialised as "2023-08-31T21:00:00.000Z". Reading that in the
+// browser's own timezone (or in UTC) lands on the wrong month, which is what
+// made every label and price slip by one. Always resolve it back in Athens.
+const ATHENS_PERIOD_FORMAT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Europe/Athens",
+  year: "numeric",
+  month: "numeric",
+});
 
-  // The ISO dates are the last day of the previous month (e.g. last day of
-  // Feb or Aug), so add 1 to get the month the period actually starts in.
-  const actualMonth = (month + 1) % 12;
+function getPeriodStart(isoDate: string): { year: number; month: number } {
+  const parts = ATHENS_PERIOD_FORMAT.formatToParts(new Date(isoDate));
+  const get = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
 
+  return {
+    year: get("year"),
+    month: get("month") - 1, // 0-based, to match GREEK_SHORT_MONTHS
+  };
+}
+
+// Greek label for a period start, e.g. "Μαρ 22" or "Σεπ 25"
+function formatPeriodLabel({ year, month }: { year: number; month: number }) {
   // Fallback to the numeric month if the lookup ever fails
-  const monthLabel = GREEK_SHORT_MONTHS[actualMonth] ?? String(actualMonth + 1);
+  const monthLabel = GREEK_SHORT_MONTHS[month] ?? String(month + 1);
 
-  return `${monthLabel} ${year.toString().padStart(2, "0")}`;
+  return `${monthLabel} ${(year % 100).toString().padStart(2, "0")}`;
 }
 
 // Determine price for each period
-function getPriceForPeriod(label: string): number {
-  const [season, yearStr] = label.split(" ");
-  const year = parseInt("20" + yearStr);
-
+function getPriceForPeriod({ year, month }: { year: number; month: number }) {
   // Before Sep 2023: 12€
   // Sep 2023 to Aug 2025: 13€
   // Sep 2025 onwards: 15€
+  const periodKey = year * 12 + month;
 
-  if (year < 2023) return 12;
-  if (year === 2023 && season === "Μαρ") return 12;
-  if (year === 2023 && season === "Σεπ") return 13;
-  if (year === 2024) return 13;
-  if (year === 2025 && season === "Μαρ") return 13;
-  if (year === 2025 && season === "Σεπ") return 15;
-  return 15; // 2026 onwards
+  if (periodKey < 2023 * 12 + 8) return 12;
+  if (periodKey < 2025 * 12 + 8) return 13;
+  return 15;
 }
 
 export function useSpotifyData() {
@@ -103,14 +110,14 @@ export function useSpotifyData() {
   // Process periods to include labels and metadata
   const processedPeriods: ProcessedPeriod[] =
     data?.periods.map((period, index) => {
-      const label = formatPeriodLabel(period);
+      const start = getPeriodStart(period);
       return {
-        label,
+        label: formatPeriodLabel(start),
         date: new Date(period),
         index,
-        isSep2023: label === "Σεπ 23",
-        isSep2025: label === "Σεπ 25",
-        price: getPriceForPeriod(label),
+        isSep2023: start.year === 2023 && start.month === 8,
+        isSep2025: start.year === 2025 && start.month === 8,
+        price: getPriceForPeriod(start),
       };
     }) || [];
 

@@ -15,6 +15,8 @@ export interface ProcessedPeriod {
   label: string;
   date: Date;
   index: number;
+  year: number;
+  month: number; // 0-based, 2 = Μάρτιος, 8 = Σεπτέμβριος
   isSep2023: boolean;
   isSep2025: boolean;
   price: number;
@@ -68,6 +70,38 @@ function formatPeriodLabel({ year, month }: { year: number; month: number }) {
   return `${monthLabel} ${(year % 100).toString().padStart(2, "0")}`;
 }
 
+const GREEK_FULL_MONTHS = [
+  "Ιανουάριος",
+  "Φεβρουάριος",
+  "Μάρτιος",
+  "Απρίλιος",
+  "Μάιος",
+  "Ιούνιος",
+  "Ιούλιος",
+  "Αύγουστος",
+  "Σεπτέμβριος",
+  "Οκτώβριος",
+  "Νοέμβριος",
+  "Δεκέμβριος",
+];
+
+// Τα εξάμηνα ξεκινούν Μάρτιο και Σεπτέμβριο. Το "Μαρ 26" δηλώνει την αρχή του
+// εξαμήνου, αλλά διαβαζόταν σαν να ήταν το τέλος του - γι' αυτό γράφουμε και
+// τους έξι μήνες που καλύπτει: "Μάρτιος - Αύγουστος 2026".
+export function formatSemesterRange(period?: ProcessedPeriod): string {
+  if (!period) return "";
+
+  const lastMonth = period.month + 5;
+  const endMonth = lastMonth % 12;
+  const endYear = period.year + Math.floor(lastMonth / 12);
+
+  if (endYear === period.year) {
+    return `${GREEK_FULL_MONTHS[period.month]} - ${GREEK_FULL_MONTHS[endMonth]} ${period.year}`;
+  }
+
+  return `${GREEK_FULL_MONTHS[period.month]} ${period.year} - ${GREEK_FULL_MONTHS[endMonth]} ${endYear}`;
+}
+
 // Determine price for each period
 function getPriceForPeriod({ year, month }: { year: number; month: number }) {
   // Before Sep 2023: 12€
@@ -115,6 +149,8 @@ export function useSpotifyData() {
         label: formatPeriodLabel(start),
         date: new Date(period),
         index,
+        year: start.year,
+        month: start.month,
         isSep2023: start.year === 2023 && start.month === 8,
         isSep2025: start.year === 2025 && start.month === 8,
         price: getPriceForPeriod(start),

@@ -12,7 +12,10 @@ import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { Label } from "./ui/label";
 import { toast } from "sonner@2.0.3";
-import { useSpotifyData } from "../hooks/useSpotifyData";
+import {
+  formatSemesterRange,
+  useSpotifyData,
+} from "../hooks/useSpotifyData";
 
 const GOOGLE_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbwa2uXAmCGLYap4cJIHksDfun3xXdSRQp7F7oCSJt61IniPlIGQ4pekIVIU-0wgysp8Xw/exec";
@@ -82,7 +85,6 @@ export function PaymentCalculator() {
     loading,
     processedPeriods,
     currentPeriod,
-    nextPeriod,
     currentPeriodIndex,
   } = useSpotifyData();
   const [selectedPerson, setSelectedPerson] = useState<string>("");
@@ -270,8 +272,7 @@ export function PaymentCalculator() {
                   Να συμπεριληφθεί και το τρέχον εξάμηνο;
                 </Label>
                 <p className="text-sm text-gray-400">
-                  {currentPeriod?.label || "N/A"} -{" "}
-                  {nextPeriod?.label || "N/A"} (τρέχον)
+                  Τρέχον εξάμηνο: {formatSemesterRange(currentPeriod) || "N/A"}
                 </p>
               </div>
               <Switch

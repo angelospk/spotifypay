@@ -12,7 +12,9 @@
 // project, οι ήδη αποθηκευμένες ημερομηνίες θα διαβάζονταν έναν μήνα πίσω.
 const BUSINESS_TZ = 'Europe/Athens';
 
-const SPREADSHEET_ID = '1CSkvPSnopGYe746E7_8j-0fUNfPYi5g0whyCz3lF-t8';
+// Το ID του spreadsheet ζει σε Script Property, όχι εδώ: αυτό το αρχείο είναι
+// σε δημόσιο repo και το ID είναι αρκετό για να διαβάσει κάποιος το sheet -
+// μαζί με τη γραμμή των email - αν το sharing επιτρέπει "anyone with the link".
 const SHEET_NAME = 'Sheet1';
 const COST_UNTIL_SEP_2023 = 12;
 const COST_UNTIL_SEP_2025 = 13;
@@ -29,11 +31,22 @@ const GITHUB_BRANCH = 'main';
 const PROP_LAST_MODIFIED = 'last_sheet_modified';
 const PROP_LAST_EMAIL_PERIOD = 'last_email_period'; // periodKey, όχι ημερομηνία
 const PROP_GITHUB_TOKEN = 'GITHUB_TOKEN';
+const PROP_SPREADSHEET_ID = 'SPREADSHEET_ID';
 
 const GREEK_MONTHS = [
   'Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαϊ', 'Ιουν',
   'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'
 ];
+
+function getSpreadsheetId() {
+  const id = PropertiesService.getScriptProperties().getProperty(PROP_SPREADSHEET_ID);
+  if (!id) {
+    throw new Error(
+      'Λείπει το SPREADSHEET_ID. Project Settings → Script Properties → πρόσθεσέ το.'
+    );
+  }
+  return id;
+}
 
 function getGitHubToken() {
   const token = PropertiesService.getScriptProperties().getProperty(PROP_GITHUB_TOKEN);
@@ -115,7 +128,7 @@ function getNextPeriod(period) {
 // READ SHEET DATA
 // ============================================
 function readSheetData() {
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const ss = SpreadsheetApp.openById(getSpreadsheetId());
   const sheet = ss.getSheetByName(SHEET_NAME);
 
   if (!sheet) {
@@ -167,7 +180,7 @@ function buildJsonResponse() {
 // ============================================
 function getSheetLastModified() {
   try {
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = SpreadsheetApp.openById(getSpreadsheetId());
     const file = DriveApp.getFileById(ss.getId());
     return file.getLastUpdated().getTime();
   } catch (error) {
@@ -383,7 +396,7 @@ function doPost(e) {
       throw new Error('Απαιτούνται οι παράμετροι name και email');
     }
 
-    const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+    const ss = SpreadsheetApp.openById(getSpreadsheetId());
     const sheet = ss.getSheetByName(SHEET_NAME);
     const data = sheet.getDataRange().getValues();
 
@@ -520,7 +533,7 @@ function sendPaymentReminderEmail(name, email, totalOwed, owedPeriods) {
 // CLEANUP & NEW PERIOD
 // ============================================
 function cleanupAndCreateNewPeriod() {
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const ss = SpreadsheetApp.openById(getSpreadsheetId());
   const sheet = ss.getSheetByName(SHEET_NAME);
   const data = sheet.getDataRange().getValues();
 

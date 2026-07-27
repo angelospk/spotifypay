@@ -418,20 +418,14 @@ function doPost(e) {
 // τρέχει κάθε μήνα — οπότε κρατάμε ποιο εξάμηνο έχει ήδη ειδοποιηθεί και τα
 // υπόλοιπα 5 περάσματα δεν στέλνουν τίποτα.
 // force = true μόνο για χειροκίνητο ξαναστείλιμο (forceSendEmailsNow).
-function checkAndSendEmails(force) {
-  const props = PropertiesService.getScriptProperties();
+// Υπολογίζει τι χρωστάει ο καθένας. ΔΕΝ στέλνει τίποτα — το χρησιμοποιούν και
+// το preview και η πραγματική αποστολή, ώστε να μη γίνεται ποτέ preview κάτι
+// διαφορετικό από αυτό που θα σταλεί.
+function buildReminders() {
+  const data = readSheetData();
   const currentPeriod = getCurrentPeriod();
   const currentKey = periodKey(currentPeriod);
-  const lastEmailedKey = props.getProperty(PROP_LAST_EMAIL_PERIOD);
-
-  Logger.log(`Τρέχον εξάμηνο: ${formatPeriod(currentPeriod)}`);
-
-  if (!force && lastEmailedKey === String(currentKey)) {
-    Logger.log('ℹ️ Έχουν ήδη σταλεί emails για αυτό το εξάμηνο - skip');
-    return;
-  }
-
-  const data = readSheetData();
+  const reminders = [];
 
   data.names.forEach((name, idx) => {
     const email = data.emails[idx];
@@ -463,8 +457,33 @@ function checkAndSendEmails(force) {
     });
 
     if (totalOwed > 0) {
-      sendPaymentReminderEmail(name, email, totalOwed, owedPeriods);
+      reminders.push({
+        name: name,
+        email: String(email).trim(),
+        totalOwed: totalOwed,
+        owedPeriods: owedPeriods
+      });
     }
+  });
+
+  return { currentPeriod: currentPeriod, reminders: reminders };
+}
+
+function checkAndSendEmails(force) {
+  const props = PropertiesService.getScriptProperties();
+  const currentPeriod = getCurrentPeriod();
+  const currentKey = periodKey(currentPeriod);
+  const lastEmailedKey = props.getProperty(PROP_LAST_EMAIL_PERIOD);
+
+  Logger.log(`Τρέχον εξάμηνο: ${formatPeriod(currentPeriod)}`);
+
+  if (!force && lastEmailedKey === String(currentKey)) {
+    Logger.log('ℹ️ Έχουν ήδη σταλεί emails για αυτό το εξάμηνο - skip');
+    return;
+  }
+
+  buildReminders().reminders.forEach(r => {
+    sendPaymentReminderEmail(r.name, r.email, r.totalOwed, r.owedPeriods);
   });
 
   // Μαρκάρουμε το εξάμηνο ως "έγινε" ακόμα κι αν δεν χρωστούσε κανείς, αλλιώς
@@ -472,9 +491,9 @@ function checkAndSendEmails(force) {
   props.setProperty(PROP_LAST_EMAIL_PERIOD, String(currentKey));
 }
 
-function sendPaymentReminderEmail(name, email, totalOwed, owedPeriods) {
-  const subject = 'Υπενθύμιση Πληρωμής Spotify Family';
+const REMINDER_SUBJECT = 'Υπενθύμιση Πληρωμής Spotify Family';
 
+function buildReminderBody(name, totalOwed, owedPeriods) {
   let body = `Γεια σου ${name},\n\n`;
   body += `Σύμφωνα με τα αρχεία μας, χρωστάς συνολικά ${totalOwed}€ για τα παρακάτω εξάμηνα:\n\n`;
 
@@ -485,8 +504,12 @@ function sendPaymentReminderEmail(name, email, totalOwed, owedPeriods) {
   body += `\nΠαρακαλούμε να προβείς στην πληρωμή το συντομότερο δυνατό.\n\n`;
   body += `Ευχαριστούμε!`;
 
+  return body;
+}
+
+function sendPaymentReminderEmail(name, email, totalOwed, owedPeriods) {
   try {
-    MailApp.sendEmail(email, subject, body);
+    MailApp.sendEmail(email, REMINDER_SUBJECT, buildReminderBody(name, totalOwed, owedPeriods));
     Logger.log(`Email στάλθηκε στο ${name} (${email}) για ${totalOwed}€`);
   } catch (error) {
     Logger.log(`ΣΦΑΛΜΑ κατά την αποστολή email στο ${name}: ${error}`);
@@ -604,7 +627,46 @@ function testGitHubUpdate() {
   updateGitHubFile();
 }
 
-// Ξαναστέλνει τα emails ΤΩΡΑ, αγνοώντας ότι το εξάμηνο έχει ήδη ειδοποιηθεί.
+// ΣΤΕΛΝΕΙ ΜΗΔΕΝ EMAIL. Τυπώνει ακριβώς ποιος θα λάβει και τι θα γράφει, ώστε να
+// το ελέγξεις πριν φύγει οτιδήποτε. Τρέξε ΠΑΝΤΑ αυτό πρώτα.
+function previewEmails() {
+  const result = buildReminders();
+
+  Logger.log(`Τρέχον εξάμηνο: ${formatPeriod(result.currentPeriod)}`);
+  Logger.log(`Θα σταλούν ${result.reminders.length} email(s) — ΚΑΝΕΝΑ δεν έφυγε τώρα.`);
+
+  result.reminders.forEach(r => {
+    Logger.log(`\n--- ΠΡΟΣ: ${r.name} <${r.email}> (${r.totalOwed}€) ---`);
+    Logger.log(`Θέμα: ${REMINDER_SUBJECT}`);
+    Logger.log(buildReminderBody(r.name, r.totalOwed, r.owedPeriods));
+  });
+
+  if (result.reminders.length === 0) {
+    Logger.log('Κανείς δεν χρωστάει ή κανείς δεν έχει καταχωρημένο email.');
+  }
+}
+
+// Στέλνει ΠΡΑΓΜΑΤΙΚΟ email σε ΕΝΑ μόνο άτομο, στη διεύθυνση που έχει το sheet.
+// Δεν πειράζει το PROP_LAST_EMAIL_PERIOD, οπότε η κανονική εξαμηνιαία αποστολή
+// θα γίνει κανονικά αργότερα.
+function sendReminderToOnePerson(name) {
+  const match = buildReminders().reminders.filter(r => r.name === name)[0];
+
+  if (!match) {
+    Logger.log(`Ο/Η "${name}" δεν χρωστάει ή δεν έχει καταχωρημένο email — δεν στάλθηκε τίποτα.`);
+    return;
+  }
+
+  sendPaymentReminderEmail(match.name, match.email, match.totalOwed, match.owedPeriods);
+}
+
+// Βολικό wrapper: άλλαξε το όνομα αν θες να δοκιμάσεις άλλο άτομο.
+function testSendToEirini() {
+  sendReminderToOnePerson('Ειρήνη');
+}
+
+// Στέλνει ΣΕ ΟΛΟΥΣ όσους χρωστάνε, αγνοώντας ότι το εξάμηνο έχει ήδη
+// ειδοποιηθεί. Μαρκάρει το εξάμηνο ως "έγινε".
 function forceSendEmailsNow() {
   checkAndSendEmails(true);
 }

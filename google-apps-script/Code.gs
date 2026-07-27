@@ -212,8 +212,19 @@ function updateLastModifiedTracking() {
 // ============================================
 // GITHUB API - UPDATE FILE (με UTF-8 support)
 // ============================================
+// Σφάλματα που δεν περνάνε μόνα τους: λάθος/ληγμένο token, λάθος repo. Δεν τα
+// καταπίνουμε, γιατί το update τρέχει σε trigger και τα logs δεν τα διαβάζει
+// κανείς - το sheet θα άλλαζε και το site θα έδειχνε παλιά δεδομένα σιωπηλά.
+function isFatalGitHubCode(responseCode) {
+  return responseCode === 401 || responseCode === 403 || responseCode === 404;
+}
+
 function updateGitHubFile() {
   Logger.log('=== ΕΝΗΜΕΡΩΣΗ GITHUB FILE ===');
+
+  // Έξω από το try: αν λείπει το token, θέλουμε να σκάσει το execution ώστε να
+  // έρθει ειδοποίηση αποτυχίας, όχι ένα log που θα δει κανείς σε τρεις μήνες.
+  const token = getGitHubToken();
 
   try {
     const jsonData = buildJsonResponse();
@@ -223,7 +234,7 @@ function updateGitHubFile() {
     const blob = Utilities.newBlob(jsonString, 'application/json', 'data.json');
     const base64Content = Utilities.base64Encode(blob.getBytes());
 
-    const currentSha = getGitHubFileSha(GITHUB_REPO, GITHUB_FILE_PATH, GITHUB_BRANCH);
+    const currentSha = getGitHubFileSha(GITHUB_REPO, GITHUB_FILE_PATH, GITHUB_BRANCH, token);
 
     const url = `https://api.github.com/repos/${GITHUB_REPO}/contents/${GITHUB_FILE_PATH}`;
 
@@ -240,7 +251,7 @@ function updateGitHubFile() {
     const options = {
       method: 'put',
       headers: {
-        'Authorization': `token ${getGitHubToken()}`,
+        'Authorization': `token ${token}`,
         'Accept': 'application/vnd.github.v3+json',
         'Content-Type': 'application/json; charset=utf-8'
       },
@@ -257,25 +268,33 @@ function updateGitHubFile() {
       // Ενημερώνουμε το tracking
       updateLastModifiedTracking();
       return true;
-    } else {
-      Logger.log(`❌ Σφάλμα: ${responseCode}`);
-      Logger.log(response.getContentText());
-      return false;
     }
+
+    Logger.log(`❌ Σφάλμα: ${responseCode}`);
+    Logger.log(response.getContentText());
+
+    if (isFatalGitHubCode(responseCode)) {
+      throw new Error(
+        `GitHub ${responseCode} για ${GITHUB_REPO}. Έληξε ή ανακλήθηκε το ` +
+        `GITHUB_TOKEN, ή δεν έχει δικαίωμα εγγραφής στο repo.`
+      );
+    }
+
+    return false; // προσωρινό (5xx, rate limit): ξαναδοκιμάζει το επόμενο trigger
   } catch (error) {
     Logger.log(`❌ Exception: ${error}`);
-    return false;
+    throw error;
   }
 }
 
-function getGitHubFileSha(repo, filePath, branch) {
+function getGitHubFileSha(repo, filePath, branch, token) {
   try {
     const url = `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${branch}`;
 
     const options = {
       method: 'get',
       headers: {
-        'Authorization': `token ${getGitHubToken()}`,
+        'Authorization': `token ${token || getGitHubToken()}`,
         'Accept': 'application/vnd.github.v3+json'
       },
       muteHttpExceptions: true
@@ -409,9 +428,14 @@ function doPost(e) {
 
     sheet.getRange(1, nameIndex + 2).setValue(email);
 
-    // Ενημερώνουμε το GitHub file
-    Utilities.sleep(1000);
-    updateGitHubFile();
+    // Το email ΕΧΕΙ ήδη γραφτεί. Αν το GitHub sync αποτύχει, δεν το ακυρώνει -
+    // θα το πιάσει το επόμενο trigger, οπότε δεν το αναφέρουμε ως αποτυχία.
+    try {
+      Utilities.sleep(1000);
+      updateGitHubFile();
+    } catch (syncError) {
+      Logger.log(`Το email αποθηκεύτηκε αλλά το GitHub sync απέτυχε: ${syncError}`);
+    }
 
     return ContentService.createTextOutput(JSON.stringify({
       success: true,
@@ -599,7 +623,10 @@ function periodicCheck() {
 
     Logger.log('=== ΟΛΟΚΛΗΡΩΣΗ ΠΕΡΙΟΔΙΚΟΥ ΕΛΕΓΧΟΥ ===');
   } catch (error) {
+    // Ξαναπετάμε ώστε το trigger να μετρήσει ως αποτυχία και να έρθει
+    // ειδοποίηση. Σκέτο log σε μηνιαίο trigger = αόρατη βλάβη.
     Logger.log(`ΣΦΑΛΜΑ: ${error}`);
+    throw error;
   }
 }
 

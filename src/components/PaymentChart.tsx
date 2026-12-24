@@ -10,6 +10,7 @@ import {
   ReferenceLine,
 } from "recharts@2.15.2";
 import { useSpotifyData } from "../hooks/useSpotifyData";
+import { isPaid } from "../lib/owed";
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
@@ -99,10 +100,10 @@ export function PaymentChart() {
 
   // Find the last paid period index for each member
   const chartData = data.members.map((member) => {
-    // Find the last index where data is 1
+    // Find the last paid index (1 or the older text "1")
     let lastPaidIndex = -1;
     for (let i = member.data.length - 1; i >= 0; i--) {
-      if (member.data[i] === 1) {
+      if (isPaid(member.data[i])) {
         lastPaidIndex = i;
         break;
       }

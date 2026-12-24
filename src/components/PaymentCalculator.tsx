@@ -16,6 +16,7 @@ import {
   formatSemesterRange,
   useSpotifyData,
 } from "../hooks/useSpotifyData";
+import { isPaid, owedForMember } from "../lib/owed";
 
 const GOOGLE_SCRIPT_URL =
   "https://script.google.com/macros/s/AKfycbwa2uXAmCGLYap4cJIHksDfun3xXdSRQp7F7oCSJt61IniPlIGQ4pekIVIU-0wgysp8Xw/exec";
@@ -98,29 +99,10 @@ export function PaymentCalculator() {
     if (selectedPerson && data && processedPeriods.length > 0) {
       const member = data.members.find((m) => m.name === selectedPerson);
       if (member) {
-        // Find the last paid period
-        let lastPaidIndex = -1;
-        for (let i = member.data.length - 1; i >= 0; i--) {
-          if (member.data[i] === 1) {
-            lastPaidIndex = i;
-            break;
-          }
-        }
-
-        // Calculate owed amount
-        let total = 0;
         const targetIndex = includeCurrentSemester
           ? currentPeriodIndex
           : currentPeriodIndex - 1;
-
-        // Sum up the prices from the period after they last paid to the target period
-        for (let i = lastPaidIndex + 1; i <= targetIndex; i++) {
-          if (i >= 0 && i < processedPeriods.length) {
-            total += processedPeriods[i].price;
-          }
-        }
-
-        setOwedAmount(total);
+        setOwedAmount(owedForMember(member, processedPeriods, targetIndex));
       }
     }
   }, [
@@ -192,7 +174,7 @@ export function PaymentCalculator() {
 
     let lastPaidIndex = -1;
     for (let i = member.data.length - 1; i >= 0; i--) {
-      if (member.data[i] === 1) {
+      if (isPaid(member.data[i])) {
         lastPaidIndex = i;
         break;
       }

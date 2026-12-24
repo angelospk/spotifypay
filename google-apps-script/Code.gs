@@ -30,6 +30,7 @@ const GITHUB_BRANCH = 'main';
 // Properties για tracking
 const PROP_LAST_MODIFIED = 'last_sheet_modified';
 const PROP_LAST_EMAIL_PERIOD = 'last_email_period'; // periodKey, όχι ημερομηνία
+const PROP_REMINDER_SENT_PREFIX = 'reminder_sent:'; // periodKey:name -> "1"
 const PROP_GITHUB_TOKEN = 'GITHUB_TOKEN';
 const PROP_SPREADSHEET_ID = 'SPREADSHEET_ID';
 
@@ -519,13 +520,27 @@ function checkAndSendEmails(force) {
     return;
   }
 
+  let allSent = true;
   buildReminders().reminders.forEach(r => {
-    sendPaymentReminderEmail(r.name, r.email, r.totalOwed, r.owedPeriods);
+    const sentKey = `${PROP_REMINDER_SENT_PREFIX}${currentKey}:${r.name}`;
+    if (!force && props.getProperty(sentKey) === '1') {
+      return; // this member already got this semester's reminder; retry only failures
+    }
+    if (sendPaymentReminderEmail(r.name, r.email, r.totalOwed, r.owedPeriods)) {
+      props.setProperty(sentKey, '1');
+    } else {
+      allSent = false;
+    }
   });
 
-  // Μαρκάρουμε το εξάμηνο ως "έγινε" ακόμα κι αν δεν χρωστούσε κανείς, αλλιώς
-  // θα ξαναπροσπαθούσαμε κάθε μήνα.
-  props.setProperty(PROP_LAST_EMAIL_PERIOD, String(currentKey));
+  // Μαρκάρουμε το εξάμηνο ως "έγινε" μόνο όταν όλα τα email στάλθηκαν, αλλιώς
+  // το επόμενο πέρασμα ξαναδοκιμάζει μόνο όσα απέτυχαν χωρίς να στείλει ξανά
+  // στους υπόλοιπους. Χωρίς χρέη (κανένα reminder) μαρκάρουμε κανονικά.
+  if (allSent) {
+    props.setProperty(PROP_LAST_EMAIL_PERIOD, String(currentKey));
+  } else {
+    Logger.log('⚠️ Κάποια emails απέτυχαν - θα ξαναδοκιμαστούν στο επόμενο πέρασμα');
+  }
 }
 
 const REMINDER_SUBJECT = 'Υπενθύμιση Πληρωμής Spotify Family';
@@ -548,8 +563,10 @@ function sendPaymentReminderEmail(name, email, totalOwed, owedPeriods) {
   try {
     MailApp.sendEmail(email, REMINDER_SUBJECT, buildReminderBody(name, totalOwed, owedPeriods));
     Logger.log(`Email στάλθηκε στο ${name} (${email}) για ${totalOwed}€`);
+    return true;
   } catch (error) {
     Logger.log(`ΣΦΑΛΜΑ κατά την αποστολή email στο ${name}: ${error}`);
+    return false;
   }
 }
 

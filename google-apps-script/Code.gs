@@ -524,8 +524,18 @@ function checkAndSendEmails(force) {
   let allSent = true;
   buildReminders().reminders.forEach(r => {
     const sentKey = `${PROP_REMINDER_SENT_PREFIX}${currentKey}:${r.memberIndex}`;
-    if (!force && props.getProperty(sentKey) === '1') {
-      return; // this member already got this semester's reminder; retry only failures
+    const legacyKey = `${PROP_REMINDER_SENT_PREFIX}${currentKey}:${r.name}`;
+    if (!force) {
+      if (props.getProperty(sentKey) === '1') {
+        if (props.getProperty(legacyKey) === '1') props.deleteProperty(legacyKey);
+        return; // this member already got this semester's reminder; retry only failures
+      }
+      if (props.getProperty(legacyKey) === '1') {
+        // Previous deploy keyed by name; migrate the first matching member and clean up.
+        props.setProperty(sentKey, '1');
+        props.deleteProperty(legacyKey);
+        return;
+      }
     }
     if (sendPaymentReminderEmail(r.name, r.email, r.totalOwed, r.owedPeriods)) {
       props.setProperty(sentKey, '1');

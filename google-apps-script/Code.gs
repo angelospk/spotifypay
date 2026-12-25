@@ -496,6 +496,7 @@ function buildReminders() {
 
     if (totalOwed > 0) {
       reminders.push({
+        memberIndex: idx,
         name: name,
         email: String(email).trim(),
         totalOwed: totalOwed,
@@ -522,7 +523,7 @@ function checkAndSendEmails(force) {
 
   let allSent = true;
   buildReminders().reminders.forEach(r => {
-    const sentKey = `${PROP_REMINDER_SENT_PREFIX}${currentKey}:${r.name}`;
+    const sentKey = `${PROP_REMINDER_SENT_PREFIX}${currentKey}:${r.memberIndex}`;
     if (!force && props.getProperty(sentKey) === '1') {
       return; // this member already got this semester's reminder; retry only failures
     }

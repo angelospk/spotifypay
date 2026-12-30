@@ -1,5 +1,7 @@
 # spotifypay
 
+<a href="https://deepwiki.com/angelospk/spotifypay"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+
 Small single-page app for tracking who has paid their share of a shared
 Spotify Family plan. It shows a payment history chart per member, calculates
 how much each member owes (per semester, with price changes over time), and
